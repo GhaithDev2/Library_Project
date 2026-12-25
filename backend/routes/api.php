@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\api\BookController;
+use App\Http\Controllers\api\CategoryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\api\OrderController;
@@ -20,4 +22,25 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/owner/orders/{order}/payment', [OrderController::class, 'updatePayment']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+
+
+
+
+
+    Route::get('/books', [BookController::class, 'index']);
+    Route::get('/books/{id}', [BookController::class, 'show']);
+    Route::post('/books', [BookController::class, 'store']);
+    Route::put('/books/{id}', [BookController::class, 'update']);
+    Route::delete('/books/{id}', [BookController::class, 'destroy']);
+
+
+
+
+
+
+    Route::get('/categories', [CategoryController::class, 'index']);
+
+
+
+    
 });
