@@ -19,7 +19,7 @@
 
                 <tr>
                     <th>Author</th>
-                    <td>{{ $book->author }}</td>
+                    <td>{{ $book->author[app()->getLocale()] ?? ''  }}</td>
                 </tr>
 
                 <tr>

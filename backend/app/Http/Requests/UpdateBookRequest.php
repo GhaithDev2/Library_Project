@@ -24,10 +24,12 @@ class UpdateBookRequest extends FormRequest
     {
         return [
             'name' => 'sometimes|required|array',
-            'name.ar' => 'required_with:name|string',
-            'name.en' => 'required_with:name|string',
+            'name.ar' => 'sometimes|string',
+            'name.en' => 'sometimes|string',
             'category_id' => 'sometimes|required|exists:categories,id',
-            'author' => 'sometimes|required|string',
+            'author' => 'sometimes|required|array',
+            'author.ar' => 'sometimes|string',
+            'author.en' => 'sometimes|string',
             'description' => 'nullable|array',
             'quantity' => 'sometimes|required|integer|min:0',
             'price' => 'sometimes|required|numeric|min:0',
