@@ -20,7 +20,8 @@ class Book extends Model
         ];
 
     protected $casts = [
-        'name'=>'array',    
+        'name'=>'array',
+        'author'=>'author',
         'description'=>'array'
     ];
 

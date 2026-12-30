@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->json('name');
             $table->foreignId('category_id')->constrained()->cascadeOnDelete();
-            $table->string('author');
+            $table->json('author');
             $table->json('description');
             $table->unsignedInteger('quantity');
             $table->decimal('price',8,2);

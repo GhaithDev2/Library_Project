@@ -33,7 +33,7 @@
 
                                 <td>{{ $loop->iteration }}</td>
                                 <td>{{ $book->name[app()->getLocale()] ?? '' }}</td>
-                                <td>{{ $book->author }}</td>
+                                <td>{{ $book->author[app()->getLocale()] ?? ''  }}</td>
 
                                 <td>
                                     {{ $book->category->name[app()->getLocale()] ?? '' }}
