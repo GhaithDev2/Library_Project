@@ -1,13 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use App\Http\Requests\Api\RegisterRequest;
-use App\Http\Requests\Api\LoginRequest;
 use App\Http\Requests\ApiLoginRequest;
 use App\Http\Requests\ApiRegisterRequest;
 
@@ -20,7 +18,7 @@ class AuthController extends Controller
             'email' => $request->email,
             'phone_number' => $request->phone_number,
             'password' => Hash::make($request->password),
-            'type' => 'customer',
+            'type' => 'Customer',
         ]);
 
         $token = $user->createToken('mobile')->plainTextToken;
@@ -52,6 +50,20 @@ class AuthController extends Controller
             'token' => $token
         ]);
     }
+
+
+
+
+    public function myProfile(Request $request)
+    {
+        return response()->json([
+            'user' => $request->user()
+        ]);
+    }
+
+
+
+    
 
     public function logout(Request $request)
     {

@@ -1,83 +1,77 @@
 @extends('layouts.app')
+
 @section('content')
 
-<div class="mb-4">
-    <h2 class="fw-bold" style="color: #285B4D;">Categories</h2>
-    <p class="text-muted">Manage your book categories</p>
-</div>
+    <div class="card shadow-sm border-0">
 
-<div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Categories</h5>
+        </div>
 
-    <div class="card-header d-flex justify-content-between align-items-center"
-         style="background-color: #285B4D; color: #F6F3EB;">
+        <div class="card-body">
 
-        <h5 class="mb-0">Categories List</h5>
+            <div class="table-responsive">
 
-        <a href="{{ route('categories.create') }}"
-           class="btn btn-sm"
-           style="background-color: #F6F3EB; color: #285B4D;">
-            <i class="bi bi-plus-lg me-1"></i>
-            Add Category
-        </a>
+                <table class="table table-hover align-middle">
 
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach ($categories as $category)
+                            <tr>
+
+                                <td>{{ $loop->iteration }}</td>
+
+                                <td>
+                                    {{ $category->name[app()->getLocale()] ?? '' }}
+                                </td>
+                
+                                <td>
+                                    <div class="d-flex gap-1">
+
+                                        <a href="{{ route('categories.edit', $category->id) }}"
+                                            class="btn btn-sm btn-outline-warning">
+                                            Edit
+                                        </a>
+
+                                        <form action="{{ route('categories.destroy', $category->id) }}"
+                                            method="POST"
+                                            onsubmit="return confirm('Are you sure you want to delete this category?');">
+
+                                            @csrf
+                                            @method('DELETE')
+
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                Delete
+                                            </button>
+
+                                        </form>
+
+                                    </div>
+                                </td>
+
+                            </tr>
+                        @endforeach
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <a href="{{ route('categories.create') }}" class="btn btn-primary mt-2">
+                <i class="bi bi-plus-lg me-1"></i>
+                New Category
+            </a>
+
+        </div>
     </div>
-
-    <div class="card-body">
-
-        <table class="table table-hover align-middle mb-0">
-
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Category Name</th>
-                    <th class="text-center">Actions</th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                @foreach ($categories as $category)
-
-                    <tr>
-                        <td>{{ $loop->iteration }}</td>
-
-                        <td>
-                            {{ $category->name[app()->getLocale()] ?? '' }}
-                        </td>
-
-                        <td class="text-center">
-
-                            <a href="{{ route('categories.edit', $category->id) }}"
-                               class="btn btn-sm btn-success">
-                                <i class="bi bi-pencil-square"></i>
-                                Edit
-                            </a>
-
-                            <form action="{{ route('categories.destroy', $category->id) }}"
-                                  method="POST"
-                                  class="d-inline">
-
-                                @csrf
-                                @method('DELETE')
-
-                                <button type="submit" class="btn btn-sm btn-danger">
-                                    <i class="bi bi-trash"></i>
-                                    Delete
-                                </button>
-
-                            </form>
-
-                        </td>
-                    </tr>
-
-                @endforeach
-
-            </tbody>
-
-        </table>
-
-    </div>
-</div>
-
 
 @endsection

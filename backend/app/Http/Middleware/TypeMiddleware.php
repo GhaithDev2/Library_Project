@@ -13,13 +13,13 @@ class TypeMiddleware
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next,$type): Response
+    public function handle(Request $request, Closure $next): Response
     {
 
-        if($request->user()->type!=$type){
+        if($request->user()->type!="Customer"){
             return response()->json([
                 'message'=>"unauthorized"
-            ],404);
+            ],403);
         }
 
             return $next($request);

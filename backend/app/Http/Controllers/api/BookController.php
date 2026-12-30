@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBookRequest;
@@ -36,48 +36,6 @@ class BookController extends Controller
 
         return response()->json([
             'book' => $book
-        ]);
-    }
-
-    public function store(StoreBookRequest $request)
-    {
-        $data = $request->validated();
-
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('books', 'public');
-        }
-
-        $book = Book::create($data);
-
-        return response()->json([
-            'message' => 'Book created successfully',
-            'book' => $book
-        ], 201);
-    }
-
-    public function update(UpdateBookRequest $request,Book $book)
-    {
-
-        $data = $request->validated();
-
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('books', 'public');
-        }
-
-        $book->update($data);
-
-        return response()->json([
-            'message' => 'Book updated successfully',
-            'book' => $book
-        ]);
-    }
-
-    public function destroy(Book $book)
-    {
-        $book->delete();
-
-        return response()->json([
-            'message' => 'Book deleted successfully'
         ]);
     }
 }

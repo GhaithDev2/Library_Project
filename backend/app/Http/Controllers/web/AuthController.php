@@ -14,6 +14,7 @@ class AuthController extends Controller
 {
     public function loginForm(){
         return view('login');
+
     }
     public function login(WebLoginRequest $request)
     {
@@ -26,8 +27,9 @@ class AuthController extends Controller
         }
 
         Auth::login($user);
+        return redirect()->route('categories.index');
 
-        return redirect()->route('dashboard');
+
     }
 
     public function logout()
