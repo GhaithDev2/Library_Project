@@ -23,7 +23,10 @@ class UpdateCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "name"=>['sometimes','string','max:255']
+            "name"=>['sometimes','array'],
+            "name.ar"=>['sometimes','string','max:255'],
+            "name.en"=>['sometimes','string','max:255']
+
         ];
     }
 }

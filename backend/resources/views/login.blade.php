@@ -119,7 +119,7 @@
     <h2 class="login-title">Welcome Back</h2>
     <p class="login-description">Login to manage your library</p>
 
-    <form action="{{ route('login') }}" method="POST">
+    <form action="{{ route('login.submit') }}" method="POST">
         @csrf
 
         <div class="mb-3">

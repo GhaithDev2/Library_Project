@@ -12,7 +12,7 @@ class BookController extends Controller
 {
     public function index()
     {
-        $books = Book::with('category')->get();
+        $books = Book::with('category')->orderBy('id','desc')->get();
 
         return view('books.index', compact('books'));
     }

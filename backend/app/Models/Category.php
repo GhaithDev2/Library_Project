@@ -6,7 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Category extends Model
 {
-    public function books(){
+    protected $fillable = ['name'];
+    protected $casts = ['name'=>'array'];
+    public function books()
+    {
         return $this->hasMany(Book::class);
     }
 }
