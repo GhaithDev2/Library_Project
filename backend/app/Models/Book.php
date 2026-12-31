@@ -10,7 +10,6 @@ class Book extends Model
 
     protected $fillable = [
         'name',
-        'name',
         'category_id',
         'author',
         'description',
@@ -21,7 +20,7 @@ class Book extends Model
 
     protected $casts = [
         'name'=>'array',
-        'author'=>'author',
+        'author'=>'array',
         'description'=>'array'
     ];
 
@@ -31,7 +30,7 @@ class Book extends Model
 
 
 
-
+//لازم غير هالاسم ل orderitem
     public function overItems(){
         return $this->hasMany(OrderItem::class);
     }

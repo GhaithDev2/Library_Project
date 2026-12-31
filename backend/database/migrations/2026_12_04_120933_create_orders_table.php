@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->json('name')->nullable(); // من تصميم زميلك، اسأله إذا لازم
+            $table->json('name')->nullable();
             $table->enum('status',['preparing','sent','received','rejected','cancelled'])->default('preparing');
             $table->enum('payment_status',['paid','unpaid'])->default('unpaid');
             $table->string('location');

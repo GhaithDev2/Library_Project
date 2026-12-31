@@ -5,77 +5,143 @@ namespace App\Http\Controllers\api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Services\OrderService;
+use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
-    public function __construct(private OrderService $service) {}
+    public function __construct(
+        private OrderService $orderService,
+        private WalletService $walletService
+    ) {}
 
-    // طلبات المستعير الحالي فقط
+    /**
+     * عرض طلبيات المستعير.
+     */
     public function index(Request $request): JsonResponse
     {
-        $orders = Order::with('items.book')
-            ->where('user_id', $request->user()->id)
+        $orders = $request->user()
+            ->orders()
+            ->with('items.book')
             ->latest()
-            ->get();
+            ->paginate(5);
 
-        return response()->json($orders);
+        return response()->json([
+            'orders' => $orders,
+        ]);
     }
 
-    // إنشاء طلب
+    /**
+     * إنشاء طلبية جديدة.
+     */
     public function store(StoreOrderRequest $request): JsonResponse
     {
-        $order = $this->service->createOrder($request->user(), $request->validated());
+        $order = $this->orderService->createOrder(
+            $request->user(),
+            $request->validated()
+        );
 
-        return response()->json($order, 201);
+        return response()->json([
+            'message' => 'Order created successfully.',
+            'order' => $order,
+        ], 201);
     }
 
-    // تفاصيل طلب (صاحبه أو صاحب المكتبة فقط)
+    /**
+     * عرض تفاصيل طلبية للمستعير.
+     */
     public function show(Request $request, Order $order): JsonResponse
     {
-        $user = $request->user();
-        abort_unless($user->isOwner() || $order->user_id === $user->id, 403);
+        abort_unless(
+            $order->user_id === $request->user()->id,
+            403
+        );
 
-        return response()->json($order->load('items.book', 'user'));
-    }
-
-    // تغيير حالة الطلب
-    public function updateStatus(Request $request, Order $order): JsonResponse
-    {
-        $data = $request->validate([
-            'status' => ['required', Rule::in([Order::STATUS_SENT, Order::STATUS_RECEIVED])],
+        return response()->json([
+            'order' => $order->load('items.book'),
         ]);
-
-        $user = $request->user();
-        abort_unless($user->isOwner() || $order->user_id === $user->id, 403);
-
-        return response()->json($this->service->changeStatus($order, $data['status'], $user));
     }
 
-    // كل الطلبات (صاحب المكتبة فقط)
+    /**
+     * عرض جميع الطلبيات لصاحب المكتبة.
+     */
     public function ownerIndex(Request $request): JsonResponse
     {
         abort_unless($request->user()->isOwner(), 403);
 
-        return response()->json(Order::with('items.book', 'user')->latest()->get());
+        $orders = Order::with(['user', 'items.book'])
+            ->latest()
+            ->paginate(15);
+
+        return response()->json([
+            'orders' => $orders,
+        ]);
     }
 
-    // تغيير حالة الدفع (صاحب المكتبة فقط)
-    public function updatePayment(Request $request, Order $order): JsonResponse
+    /**
+     * تغيير حالة الطلبية بواسطة صاحب المكتبة.
+     */
+    public function updateStatus(Request $request, Order $order): JsonResponse
     {
+        abort_unless($request->user()->isOwner(), 403);
+
         $data = $request->validate([
-            'payment_status' => ['required', Rule::in([Order::PAYMENT_UNPAID, Order::PAYMENT_PAID])],
+            'status' => [
+                'required',
+                'string',
+                'in:sent,received',
+            ],
         ]);
-             $user = $request->user();
 
-        // التأكد أن المستخدم صاحب المكتبة (Admin)
-        abort_unless($user->isOwner(), 403);
-
-        return response()->json(
-            $this->service->changePayment($order, $data['payment_status'], $request->user())
+        $order = $this->orderService->changeStatus(
+            $order,
+            $data['status'],
+            $request->user()
         );
+
+        return response()->json([
+            'message' => 'Order status updated successfully.',
+            'order' => $order,
+        ]);
+    }
+
+    /**
+     * دفع الطلبية من محفظة المستعير.
+     */
+    public function pay(Request $request, Order $order): JsonResponse
+    {
+        $order = $this->walletService->payOrder(
+            $request->user(),
+            $order
+        );
+
+        return response()->json([
+            'message' => 'Order paid successfully.',
+            'order' => $order,
+            'currency' => 'USD',
+        ]);
+    }
+
+    /**
+     * إلغاء كتاب من الطلبية قبل الدفع.
+     */
+    public function cancelItem(
+        Request $request,
+        Order $order,
+        OrderItem $item
+    ): JsonResponse {
+        $order = $this->orderService->cancelItem(
+            $request->user(),
+            $order,
+            $item
+        );
+
+        return response()->json([
+            'message' => 'Order item cancelled successfully.',
+            'order' => $order,
+        ]);
     }
 }

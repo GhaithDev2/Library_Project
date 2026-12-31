@@ -12,7 +12,7 @@ class StoreOrderRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return  $this->user()?->type === 'Customer';
     }
 
     /**
@@ -24,7 +24,6 @@ class StoreOrderRequest extends FormRequest
     {
         return [
             'location'            => ['required', 'string', 'max:500'],
-            'payment_info'        => ['required', 'string', 'max:500'],
             'items'               => ['required', 'array', 'min:1'],
             'items.*.book_id'     => ['required', 'integer', 'exists:books,id'],
             'items.*.quantity'    => ['required', 'integer', 'min:1'],

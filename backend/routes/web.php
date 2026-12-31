@@ -4,9 +4,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\web\AuthController;
 use App\Http\Controllers\web\BookController;
 use App\Http\Controllers\web\CategoryController;
-use App\Http\Controllers\api\OrderController;
-use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\web\OrderController as WebOrderController;use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\web\WalletController as WebWalletController;
 // Route::get('/', function () {
 //     return view('welcome');
 // });
@@ -27,8 +26,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
 
 
-
-    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard')->withoutMiddleware('admin');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    //Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard')->withoutMiddleware('admin');
 
     Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
     // Route::get('test',function(){
@@ -41,12 +40,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
-
-    // // صاحب المكتبة
-
-    Route::get('/owner/orders', [OrderController::class, 'ownerIndex']);
-    Route::put('/owner/orders/{order}/payment', [OrderController::class, 'updatePayment']);
-
+    Route::put('/orders/{order}/status', [WebOrderController::class, 'updateStatus'])->name('orders.updateStatus');    // // صاحب المكتبة
+    Route::post('/customers/{user}/wallet/deposit', [WebWalletController::class, 'deposit'])->name('customers.wallet.deposit');
+   Route::put('/orders/{order}/payment', [WebOrderController::class, 'updatePaymentStatus'])->name('orders.updatePayment');
 
 
 

@@ -15,9 +15,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();
             $table->foreignId('book_id')->constrained()->cascadeOnDelete();
-            $table->date('return_date');//بيخزن تاريخ ارجاع الكتاب
+            $table->date('return_date');
             $table->integer('quantity')->default(1);
-            $table->date('last_reminded_at')->nullable(); // آخر يوم انبعت فيه تذكير
             $table->timestamps();
         });
     }

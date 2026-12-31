@@ -30,7 +30,6 @@ class ReturnReminderNotification extends Notification
         ];
     }
 
-    // اسم الكتاب كنص (مخزّن JSON بلغتين عند زميلك)
     private function bookName(): string
     {
         $name = $this->item->book->name;

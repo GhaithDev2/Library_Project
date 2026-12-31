@@ -18,5 +18,6 @@ class NotificationController extends Controller
         $request->user()->notifications()->findOrFail($id)->markAsRead();
 
         return response()->json(['message' => 'تم']);
-    }
+
+        }
 }

@@ -7,19 +7,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
-    protected $fillable = [
+     public const STATUS_ACTIVE = 'active';
+     public const STATUS_CANCELLED = 'cancelled';
+     protected $fillable = [
         'order_id',
         'book_id',
         'quantity',
         'return_date',
         'last_reminded_at',
+        'unit_price',
+        'status',
     ];
 
     protected function casts(): array
     {
         return [
-            'return_date'      => 'date',
+            'return_date'      => 'date',  
             'last_reminded_at' => 'date',
+            'unit_price' => 'decimal:2',
+            'quantity' => 'integer',
         ];
     }
 

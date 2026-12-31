@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['name', 'email', 'password','phone_number','type'])]
 #[Hidden(['password', 'remember_token'])]
@@ -40,8 +41,11 @@ class User extends Authenticatable
     }
     public function isOwner(): bool
     {
-        return $this->type === 'Admin'; // صاحب المكتبة
+        return $this->type === 'Admin'; 
     }
-
+    public function wallet(): HasOne
+{
+    return $this->hasOne(Wallet::class);
+}
 
 }

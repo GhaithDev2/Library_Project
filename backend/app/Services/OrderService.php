@@ -7,205 +7,247 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
 use App\Notifications\NewOrderNotification;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
-    // إنشاء طلب استعارة جديد
-    public function createOrder(User $user, array $data): Order
+    /**
+     * إنشاء طلبية جديدة.
+     */
+    public function createOrder(User $customer, array $data): Order
     {
-        $order = DB::transaction(function () use ($user, $data) {
+        if ($customer->type !== 'Customer') {
+             abort(403, 'Only customers can create orders.');
+          }
+        $order = DB::transaction(function () use ($customer, $data) {
 
-            // جمع الكميات المطلوبة من كل كتاب
-            $required = [];
+            $requestedItems = collect($data['items']);
 
-            foreach ($data['items'] as $item) {
-                $bookId = $item['book_id'];
+            // جمع الكميات المطلوبة لكل كتاب للتحقق من المخزون.
+            $quantities = $requestedItems
+                ->groupBy('book_id')
+                ->map(fn ($items) => $items->sum('quantity'));
 
-                $required[$bookId] =
-                    ($required[$bookId] ?? 0) + $item['quantity'];
-            }
-
-            // جلب الكتب وقفل سجلاتها أثناء العملية
-            $books = Book::whereIn('id', array_keys($required))
+            $books = Book::whereIn('id', $quantities->keys())
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            // التأكد من توفر الكميات
-            foreach ($required as $bookId => $quantity) {
-                $book = $books->get($bookId);
+            if ($books->count() !== $quantities->count()) {
+                throw ValidationException::withMessages([
+                    'items' => 'One or more books do not exist.',
+                ]);
+            }
 
-                if (!$book || $book->quantity < $quantity) {
+            foreach ($quantities as $bookId => $quantity) {
+                if ($books[$bookId]->quantity < $quantity) {
                     throw ValidationException::withMessages([
-                        'items' => "الكمية المطلوبة من الكتاب رقم {$bookId} غير متوفرة."
+                        'items' => "Insufficient stock for book ID {$bookId}.",
                     ]);
                 }
             }
 
-            // إنشاء الطلب
+            // إنشاء الطلبية.
             $order = Order::create([
-                'user_id' => $user->id,
+                'user_id' => $customer->id,
                 'location' => $data['location'],
-                'payment_info' => $data['payment_info'],
+                'status' => Order::STATUS_PREPARING,
+                'payment_status' => Order::PAYMENT_UNPAID,
+                'stock_deducted' => false,
             ]);
 
-            // إضافة الكتب إلى الطلب
-            foreach ($data['items'] as $item) {
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'book_id' => $item['book_id'],
+            // إنشاء تفاصيل الطلبية وحفظ سعر كل كتاب وقت الطلب.
+            foreach ($requestedItems as $item) {
+                $book = $books[$item['book_id']];
+
+                $order->items()->create([
+                    'book_id' => $book->id,
                     'quantity' => $item['quantity'],
                     'return_date' => $item['return_date'],
+                    'unit_price' => $book->price,
+                    'status' => OrderItem::STATUS_ACTIVE,
                 ]);
             }
 
             return $order->load('items.book', 'user');
         });
 
-        // إشعار صاحب المكتبة بوجود طلب جديد
-        User::where('type', 'Admin')->get()->each(
-            function (User $owner) use ($order) {
-                $owner->notify(new NewOrderNotification($order));
-            }
-        );
+        // إرسال إشعار لأصحاب المكتبة بعد حفظ الطلبية.
+        User::where('type', 'Admin')
+            ->get()
+            ->each(function (User $admin) use ($order) {
+                $admin->notify(new NewOrderNotification($order));
+            });
 
         return $order;
     }
 
-
-    // تغيير حالة الطلب
+    /**
+     * تغيير حالة الطلبية بواسطة الأدمن.
+     */
     public function changeStatus(
         Order $order,
         string $nextStatus,
-        User $actor
+        User $user
     ): Order {
 
-        return DB::transaction(function () use (
-            $order,
-            $nextStatus,
-            $actor
-        ) {
+        if (!$user->isOwner()) {
+            abort(403, 'Only the owner can change order status.');
+        }
 
-            // قفل الطلب أثناء تعديل حالته
+        return DB::transaction(function () use ($order, $nextStatus) {
+
             $order = Order::whereKey($order->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // التحقق من صلاحيات المستخدم
-            if ($actor->isOwner()) {
-
-                // صاحب المكتبة يستطيع إرسال الطلب
-                if ($nextStatus !== Order::STATUS_SENT) {
-                    throw new AuthorizationException(
-                        'لا تملك صلاحية تنفيذ هذا التغيير.'
-                    );
-                }
-
-            } else {
-
-                // المستعير يستطيع تأكيد استلام طلبه فقط
-                if (
-                    $order->user_id !== $actor->id ||
-                    $nextStatus !== Order::STATUS_RECEIVED
-                ) {
-                    throw new AuthorizationException(
-                        'لا تملك صلاحية تنفيذ هذا التغيير.'
-                    );
-                }
-            }
-
-            // التأكد من أن الانتقال بين الحالات مسموح
             if (!$order->canMoveTo($nextStatus)) {
                 throw ValidationException::withMessages([
-                    'status' => 'تغيير حالة الطلب غير مسموح.'
+                    'status' => 'This status transition is not allowed.',
                 ]);
             }
 
-            // إنقاص المخزون عند إرسال الطلب
+            // لا يمكن إرسال طلبية غير مدفوعة.
+            if (
+                $nextStatus === Order::STATUS_SENT &&
+                $order->payment_status !== Order::PAYMENT_PAID
+            ) {
+                throw ValidationException::withMessages([
+                    'payment_status' => 'The order must be paid before sending.',
+                ]);
+            }
+
+            // خصم المخزون عند الإرسال فقط.
             if (
                 $nextStatus === Order::STATUS_SENT &&
                 !$order->stock_deducted
             ) {
-
-                $items = OrderItem::where('order_id', $order->id)
+                $items = $order->items()
+                    ->where('status', OrderItem::STATUS_ACTIVE)
+                    ->orderBy('book_id')
                     ->get();
 
-                // جمع الكميات المطلوبة من كل كتاب
-                $required = [];
+                $quantities = $items
+                    ->groupBy('book_id')
+                    ->map(fn ($items) => $items->sum('quantity'));
 
-                foreach ($items as $item) {
-                    $bookId = $item->book_id;
-
-                    $required[$bookId] =
-                        ($required[$bookId] ?? 0) + $item->quantity;
-                }
-
-                // قفل الكتب أثناء فحص وإنقاص المخزون
-                $books = Book::whereIn('id', array_keys($required))
+                $books = Book::whereIn('id', $quantities->keys())
+                    ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
 
-                // التأكد من توفر جميع الكميات قبل الخصم
-                foreach ($required as $bookId => $quantity) {
-                    $book = $books->get($bookId);
-
-                    if (!$book || $book->quantity < $quantity) {
+                foreach ($quantities as $bookId => $quantity) {
+                    if (
+                        !isset($books[$bookId]) ||
+                        $books[$bookId]->quantity < $quantity
+                    ) {
                         throw ValidationException::withMessages([
-                            'stock' => "الكمية المتوفرة من الكتاب رقم {$bookId} غير كافية."
+                            'stock' => "Insufficient stock for book ID {$bookId}.",
                         ]);
                     }
                 }
 
-                // إنقاص الكميات من المخزون
-                foreach ($required as $bookId => $quantity) {
-                    $books->get($bookId)->decrement(
-                        'quantity',
-                        $quantity
-                    );
+                foreach ($quantities as $bookId => $quantity) {
+                    $books[$bookId]->decrement('quantity', $quantity);
                 }
 
-                // تسجيل أن المخزون تم إنقاصه
                 $order->stock_deducted = true;
             }
 
-            // حفظ الحالة الجديدة
             $order->status = $nextStatus;
             $order->save();
 
-            return $order->load('items.book', 'user');
+            return $order->fresh('items.book', 'user');
         });
     }
+    public function changePaymentStatus(Order $order, string $status): Order
+{
+    return DB::transaction(function () use ($order, $status) {
+        $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-
-    // تغيير حالة الدفع
-    public function changePayment(
-        Order $order,
-        string $paymentStatus,
-        User $actor
-    ): Order {
-
-        if (!$actor->isOwner()) {
-            throw new AuthorizationException(
-                'فقط صاحب المكتبة يستطيع تغيير حالة الدفع.'
-            );
-        }
-
-        if (!in_array($paymentStatus, [
-            Order::PAYMENT_PAID,
-            Order::PAYMENT_UNPAID
-        ], true)) {
+        if ($order->status === Order::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
-                'payment_status' => 'حالة الدفع غير صحيحة.'
+                'payment_status' => 'Cancelled orders cannot be modified.',
             ]);
         }
 
-        $order->payment_status = $paymentStatus;
-        $order->save();
+        $paidByWallet = \App\Models\WalletTransaction::where('order_id', $order->id)
+            ->where('type', \App\Models\WalletTransaction::TYPE_PAYMENT)
+            ->exists();
+
+        if ($status === Order::PAYMENT_UNPAID && $paidByWallet) {
+            throw ValidationException::withMessages([
+                'payment_status' => 'This order was paid from the wallet.',
+            ]);
+        }
+
+        $order->update(['payment_status' => $status]);
 
         return $order;
+    });
+}
+
+    /**
+     * إلغاء كتاب من الطلبية قبل الدفع.
+     */
+    public function cancelItem(
+        User $customer,
+        Order $order,
+        OrderItem $item
+    ): Order {
+
+        return DB::transaction(function () use ($customer, $order, $item) {
+
+            $order = Order::whereKey($order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($order->user_id !== $customer->id) {
+                abort(403, 'You cannot modify this order.');
+            }
+
+            if ($order->status !== Order::STATUS_PREPARING) {
+                throw ValidationException::withMessages([
+                    'order' => 'Only preparing orders can be modified.',
+                ]);
+            }
+
+            if ($order->payment_status === Order::PAYMENT_PAID) {
+                throw ValidationException::withMessages([
+                    'order' => 'Books cannot be cancelled after payment.',
+                ]);
+            }
+
+            $item = $order->items()
+                ->whereKey($item->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($item->status === OrderItem::STATUS_CANCELLED) {
+                throw ValidationException::withMessages([
+                    'item' => 'This book has already been cancelled.',
+                ]);
+            }
+
+            $item->update([
+                'status' => OrderItem::STATUS_CANCELLED,
+            ]);
+
+            // إذا أُلغيَت كل الكتب، تُلغى الطلبية كاملة.
+            $hasActiveItems = $order->items()
+                ->where('status', OrderItem::STATUS_ACTIVE)
+                ->exists();
+
+            if (!$hasActiveItems) {
+                $order->update([
+                    'status' => Order::STATUS_CANCELLED,
+                ]);
+            }
+
+            return $order->fresh('items.book', 'user');
+        });
     }
 }
